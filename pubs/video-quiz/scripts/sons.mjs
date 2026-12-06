@@ -145,7 +145,7 @@ const pop = () => {
 
 // 7) Fond rythmé discret : 120 BPM, 20 s (kick doux, shaker, basse ronde)
 const beat = () => {
-  const dur = 20;
+  const dur = 26;
   const n = dur * SR;
   const out = new Float32Array(n);
   const bpm = 120;

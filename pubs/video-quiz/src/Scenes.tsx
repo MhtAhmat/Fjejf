@@ -17,7 +17,7 @@ const Zone: React.FC<{m: Mise; children: React.ReactNode; gap?: number; style?: 
   <AbsoluteFill
     style={{
       top: m.haut,
-      bottom: m.bas,
+      bottom: m.bas + m.bande,
       left: m.cote,
       right: m.cote,
       height: 'auto',
@@ -46,12 +46,12 @@ export const Accroche: React.FC<{m: Mise}> = ({m}) => {
       opacity: interpolate(f - debut, [0, 5], [0, 1], clamp),
     };
   };
-  const l1 = entree(0);
+  const l1 = entree(T.accroche1);
   const l2 = entree(T.accroche2);
-  const s1 = secousse(f, 7, 16);
+  const s1 = secousse(f, T.accroche1 + 7, 16);
   const s2 = secousse(f, T.accroche2 + 7, 22);
-  const sortie = interpolate(f, [52, 60], [1, 0], clamp);
-  const sortieScale = interpolate(f, [52, 60], [1, 0.9], clamp);
+  const sortie = interpolate(f, [T.question - 8, T.question], [1, 0], clamp);
+  const sortieScale = interpolate(f, [T.question - 8, T.question], [1, 0.9], clamp);
   return (
     <Zone m={m} gap={70 * k} style={{opacity: sortie, transform: `scale(${sortieScale}) translate(${s2.x}px, ${s2.y}px)`}}>
       <div
@@ -142,7 +142,7 @@ const MOTS = ['Quelle', 'est', 'la', 'capitale', 'politique', 'de', 'la', 'Côte
 const Reponse: React.FC<{m: Mise; lettre: string; texte: string; index: number; f: number}> = ({m, lettre, texte, index, f}) => {
   const {fps} = useVideoConfig();
   const k = m.k;
-  const debut = T.reponses + index * 9;
+  const debut = T.reponses[index] - 2;
   const s = spring({frame: f - debut, fps, config: {damping: 16, stiffness: 120}});
   const x = interpolate(s, [0, 1], [1100, 0]);
 
@@ -155,6 +155,9 @@ const Reponse: React.FC<{m: Mise; lettre: string; texte: string; index: number; 
   const sec = estA ? secousse(f, T.piege, 14) : {x: 0, y: 0};
   const popB = estB ? spring({frame: f - T.bonne, fps, config: {damping: 9, stiffness: 200}}) : 0;
   const scaleB = estB && f >= T.bonne ? 1 + 0.07 * Math.sin(Math.min(1, popB) * Math.PI) : 1;
+  // Petit rappel sur A quand la voix dit "Abidjan" (avant "piège")
+  const rappel = estA ? spring({frame: f - T.rappel_a, fps, config: {damping: 9, stiffness: 200}}) : 0;
+  const scaleA = estA && f >= T.rappel_a && f < T.piege ? 1 + 0.05 * Math.sin(Math.min(1, rappel) * Math.PI) : 1;
   const badge = estA ? spring({frame: f - T.piege - 2, fps, config: {damping: 11, stiffness: 220}}) : 0;
   const badgeOp = estA ? interpolate(f, [T.piege + 2, T.piege + 5, T.bonne + 14, T.bonne + 24], [0, 1, 1, 0], clamp) : 0;
 
@@ -169,7 +172,7 @@ const Reponse: React.FC<{m: Mise; lettre: string; texte: string; index: number; 
         position: 'relative',
         width: '100%',
         height: h,
-        transform: `translate(${x + sec.x}px, ${sec.y}px) scale(${scaleB})`,
+        transform: `translate(${x + sec.x}px, ${sec.y}px) scale(${scaleB * scaleA})`,
         opacity: attenue,
       }}
     >
@@ -245,14 +248,19 @@ const Decompte: React.FC<{m: Mise; f: number}> = ({m, f}) => {
   const ep = 24 * k;
   const r = (d - ep) / 2;
   const circ = 2 * Math.PI * r;
-  const entree = spring({frame: f - (T.decompte - 10), fps, config: {damping: 14, stiffness: 140}});
-  const sortie = interpolate(f, [T.fin_decompte, T.fin_decompte + 12], [1, 0], clamp);
-  const reste = interpolate(f, [T.decompte, T.fin_decompte], [1, 0], clamp);
-  const lf = f - T.decompte;
-  const chiffre = Math.max(1, 5 - Math.floor(Math.max(0, lf) / 30));
-  const local = Math.max(0, lf) % 30;
+  const C0 = T.chiffres[0];
+  const entree = spring({frame: f - (C0 - 10), fps, config: {damping: 14, stiffness: 140}});
+  const sortie = interpolate(f, [T.fin_decompte, T.fin_decompte + 10], [1, 0], clamp);
+  // Le cercle se vide d'un cinquième entre chaque chiffre prononcé
+  const reste = interpolate(f, [...T.chiffres, T.fin_decompte], [1, 0.8, 0.6, 0.4, 0.2, 0], clamp);
+  let idx = 0;
+  T.chiffres.forEach((c, j) => {
+    if (f >= c - 1) idx = j;
+  });
+  const chiffre = 5 - idx;
+  const local = Math.max(0, f - (T.chiffres[idx] - 1));
   const pop = spring({frame: local, fps, config: {damping: 10, stiffness: 220}});
-  const scaleChiffre = f < T.decompte ? 0.6 : interpolate(pop, [0, 1], [1.45, 1]);
+  const scaleChiffre = f < C0 - 1 ? 0.6 : interpolate(pop, [0, 1], [1.45, 1]);
   const pulse = 1 + 0.03 * Math.exp(-local / 6);
   return (
     <div
@@ -292,7 +300,7 @@ const Decompte: React.FC<{m: Mise; f: number}> = ({m, f}) => {
           fontSize: 170 * k,
           color: C.or,
           transform: `scale(${scaleChiffre})`,
-          opacity: f < T.decompte ? 0 : 1,
+          opacity: f < C0 - 1 ? 0 : 1,
         }}
       >
         {chiffre}
@@ -312,12 +320,12 @@ export const Quiz: React.FC<{m: Mise}> = ({m}) => {
   const sortie = spring({frame: f - T.sortie_quiz, fps, config: {damping: 18, stiffness: 140}});
 
   // Surlignage doré sous "capitale politique"
-  const surligne = interpolate(f, [T.question + 40, T.question + 52], [0, 1], {...clamp, easing: Easing.out(Easing.cubic)});
+  const surligne = interpolate(f, [T.mots[4] + 6, T.mots[4] + 16], [0, 1], {...clamp, easing: Easing.out(Easing.cubic)});
 
   return (
     <Zone
       m={m}
-      gap={48 * k}
+      gap={40 * k}
       style={{
         transform: `translateY(${-260 * sortie}px)`,
         opacity: 1 - sortie,
@@ -347,7 +355,7 @@ export const Quiz: React.FC<{m: Mise}> = ({m}) => {
           }}
         >
           {MOTS.map((mot, i) => {
-            const debut = T.question + 6 + i * 5;
+            const debut = T.mots[i] - 1;
             const s = spring({frame: f - debut, fps, config: {damping: 14, stiffness: 180}});
             const cle = i === 3 || i === 4;
             return (
@@ -398,65 +406,34 @@ export const Quiz: React.FC<{m: Mise}> = ({m}) => {
   );
 };
 
-/* ---------------- 12 à 15 s : MESSAGE ---------------- */
+/* ---------------- MESSAGE : "Au concours, chaque point compte." ---------------- */
 export const Message: React.FC<{m: Mise}> = ({m}) => {
   const fl = useCurrentFrame();
   const f = fl + T.message1;
   const {fps} = useVideoConfig();
   const k = m.k;
-  const a1 = spring({frame: f - T.message1, fps, config: {damping: 14, stiffness: 140}});
-  const a2 = spring({frame: f - T.message2, fps, config: {damping: 14, stiffness: 140}});
-  const barre = interpolate(f, [T.message1 + 14, T.message1 + 24], [0, 1], {...clamp, easing: Easing.out(Easing.cubic)});
-  const sortie = interpolate(f, [T.resultat - 8, T.resultat], [1, 0], clamp);
-  const texte: React.CSSProperties = {fontFamily: TITRE, fontWeight: 800, textAlign: 'center', lineHeight: 1.15};
+  const a1 = spring({frame: f - T.message1, fps, config: {damping: 14, stiffness: 160}});
+  const a2 = spring({frame: f - T.message2, fps, config: {damping: 12, stiffness: 160}});
+  const sortie = interpolate(f, [T.resultat - 6, T.resultat], [1, 0], clamp);
+  const texte: React.CSSProperties = {fontFamily: TITRE, fontWeight: 800, textAlign: 'center', lineHeight: 1.12};
   return (
-    <Zone m={m} gap={90 * k} style={{opacity: sortie, transform: `scale(${interpolate(sortie, [0, 1], [0.94, 1])})`}}>
-      <div
-        style={{
-          ...texte,
-          fontSize: 88 * k,
-          color: C.blanc,
-          opacity: a1,
-          transform: `translateY(${interpolate(a1, [0, 1], [80, 0])}px)`,
-        }}
-      >
-        Beaucoup
-        <br />
-        répondent{' '}
-        <span style={{position: 'relative', color: C.rouge, display: 'inline-block'}}>
-          Abidjan
-          <span
-            style={{
-              position: 'absolute',
-              left: -6,
-              right: -6,
-              top: '52%',
-              height: 10 * k,
-              borderRadius: 6,
-              background: C.rouge,
-              transformOrigin: 'left',
-              transform: `scaleX(${barre}) rotate(-3deg)`,
-            }}
-          />
-        </span>
-        .
+    <Zone m={m} gap={40 * k} style={{opacity: sortie, transform: `scale(${interpolate(sortie, [0, 1], [0.94, 1])})`}}>
+      <div style={{...texte, fontSize: 96 * k, color: C.blanc, opacity: a1, transform: `translateY(${interpolate(a1, [0, 1], [70, 0])}px)`}}>
+        Au concours,
       </div>
       <div
         style={{
           ...texte,
-          fontSize: 88 * k,
-          color: C.blanc,
+          fontSize: 120 * k,
+          color: C.or,
           opacity: a2,
-          transform: `translateY(${interpolate(a2, [0, 1], [80, 0])}px) scale(${interpolate(a2, [0, 1], [0.9, 1])})`,
+          transform: `scale(${interpolate(a2, [0, 1], [1.6, 1])})`,
+          textShadow: '0 0 40px rgba(227,178,79,0.35)',
         }}
       >
-        Au concours,
+        chaque point
         <br />
-        <span style={{color: C.or}}>
-          chaque point
-          <br />
-          compte.
-        </span>
+        compte.
       </div>
     </Zone>
   );
@@ -469,11 +446,11 @@ export const Resultat: React.FC<{m: Mise}> = ({m}) => {
   const {fps} = useVideoConfig();
   const k = m.k;
   const carte = spring({frame: f - T.resultat, fps, config: {damping: 14, stiffness: 140}});
-  const remplissage = interpolate(f, [T.resultat + 12, T.resultat + 45], [0, 0.75], {...clamp, easing: Easing.inOut(Easing.cubic)});
+  const remplissage = interpolate(f, [T.resultat + 8, T.texte2 - 6], [0, 0.75], {...clamp, easing: Easing.inOut(Easing.cubic)});
   const note = Math.round((remplissage / 0.75) * 15);
-  const badge = spring({frame: f - (T.resultat + 46), fps, config: {damping: 10, stiffness: 200}});
-  const t1 = spring({frame: f - (T.resultat + 22), fps, config: {damping: 15, stiffness: 140}});
-  const t2 = spring({frame: f - (T.resultat + 34), fps, config: {damping: 15, stiffness: 140}});
+  const badge = spring({frame: f - (T.texte2 - 5), fps, config: {damping: 10, stiffness: 200}});
+  const t1 = spring({frame: f - (T.texte1 - 1), fps, config: {damping: 15, stiffness: 140}});
+  const t2 = spring({frame: f - (T.texte2 - 1), fps, config: {damping: 15, stiffness: 140}});
   const sortie = interpolate(f, [T.fin - 8, T.fin], [1, 0], clamp);
 
   const d = 300 * k;
@@ -593,11 +570,13 @@ export const Fin: React.FC<{m: Mise}> = ({m}) => {
   const {fps, height} = useVideoConfig();
   const k = m.k;
   const logo = spring({frame: f - T.fin, fps, config: {damping: 15, stiffness: 140}});
-  const bouton = spring({frame: f - (T.fin + 6), fps, config: {damping: 10, stiffness: 150}});
-  const url = spring({frame: f - (T.fin + 16), fps, config: {damping: 15, stiffness: 140}});
+  const bouton = spring({frame: f - (T.fin + 3), fps, config: {damping: 10, stiffness: 150}});
+  const url = spring({frame: f - (T.gratuit + 8), fps, config: {damping: 15, stiffness: 140}});
   const pulse = 1 + 0.04 * Math.sin(((f - T.fin) / 18) * Math.PI * 2);
   const reflet = ((f - T.fin - 10) % 40) / 40; // reflet qui traverse le bouton
-  const disponible = height - m.haut - m.bas;
+  const disponible = height - m.haut - m.bas - m.bande;
+  const gratuit = spring({frame: f - (T.gratuit - 1), fps, config: {damping: 8, stiffness: 220}});
+  const gratuitScale = f < T.gratuit - 1 ? 1 : 1 + 0.18 * Math.sin(Math.min(1, gratuit) * Math.PI);
 
   return (
     <AbsoluteFill>
@@ -673,7 +652,7 @@ export const Fin: React.FC<{m: Mise}> = ({m}) => {
           <span style={{position: 'relative'}}>
             Ton premier examen
             <br />
-            <span style={{fontSize: 100 * k}}>est GRATUIT</span>
+            <span style={{fontSize: 100 * k, display: 'inline-block', transform: `scale(${gratuitScale})`}}>est GRATUIT</span>
           </span>
         </div>
         <div

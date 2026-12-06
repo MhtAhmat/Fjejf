@@ -3,19 +3,24 @@ import {AbsoluteFill, Audio, interpolate, Sequence, staticFile} from 'remotion';
 import {Fond} from './Fond';
 import {chargerPolices} from './fonts';
 import {Accroche, Fin, Message, Quiz, Resultat} from './Scenes';
+import {SousTitres} from './SousTitres';
 import {DUREE, Format, miseEnPage, T} from './theme';
 
 chargerPolices();
 
+// Niveaux : la voix est la piste principale, les bruitages restent dessous
+const SFX = 0.32;
+// Voix : -20,7 LUFS ; musique brute : -18,2 LUFS -> gain de -26,5 dB pour être 24 dB sous la voix
+const MUSIQUE = 0.047;
+
 const Son: React.FC<{a: number; src: string; v: number}> = ({a, src, v}) => (
   <Sequence from={a} layout="none">
-    <Audio src={staticFile('sons/' + src)} volume={v} />
+    <Audio src={staticFile('sons/' + src)} volume={v * SFX} />
   </Sequence>
 );
 
 export const Pub: React.FC<{format: Format}> = ({format}) => {
   const m = miseEnPage(format);
-  const ticks = [0, 1, 2, 3, 4].map((i) => T.decompte + i * 30);
   return (
     <AbsoluteFill>
       <Fond />
@@ -34,34 +39,32 @@ export const Pub: React.FC<{format: Format}> = ({format}) => {
       <Sequence from={T.fin} durationInFrames={DUREE - T.fin}>
         <Fin m={m} />
       </Sequence>
+      <SousTitres m={m} />
 
-      {/* Fond rythmé discret, baissé pendant le compte à rebours */}
+      {/* Voix off : piste principale */}
+      <Audio src={staticFile('voix/voix.mp3')} volume={1} />
+      {/* Fond musical léger, libre de droits (synthétisé) */}
       <Audio
         src={staticFile('sons/beat.wav')}
-        volume={(f) =>
-          interpolate(f, [0, T.decompte - 5, T.decompte + 5, T.fin_decompte, T.fin_decompte + 15, DUREE], [0.3, 0.3, 0.14, 0.14, 0.3, 0.3], {
-            extrapolateRight: 'clamp',
-          })
-        }
+        volume={(f) => MUSIQUE * interpolate(f, [DUREE - 30, DUREE - 1], [1, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'})}
       />
-      <Son a={0} src="impact.wav" v={0.7} />
-      <Son a={T.accroche2} src="impact.wav" v={0.55} />
-      <Son a={T.accroche2} src="whoosh.wav" v={0.35} />
-      <Son a={T.question} src="whoosh.wav" v={0.5} />
-      <Son a={T.reponses} src="whoosh.wav" v={0.3} />
-      <Son a={T.reponses + 9} src="whoosh.wav" v={0.3} />
-      <Son a={T.reponses + 18} src="whoosh.wav" v={0.3} />
-      {ticks.map((t, i) => (
-        <Son key={t} a={t} src={i % 2 === 0 ? 'tick.wav' : 'tock.wav'} v={0.75} />
+
+      <Son a={T.accroche1} src="impact.wav" v={0.8} />
+      <Son a={T.accroche2} src="whoosh.wav" v={0.7} />
+      <Son a={T.question} src="whoosh.wav" v={0.8} />
+      {T.reponses.map((t) => (
+        <Son key={t} a={t - 2} src="whoosh.wav" v={0.5} />
       ))}
-      <Son a={T.piege} src="piege.wav" v={0.55} />
-      <Son a={T.bonne} src="success.wav" v={0.7} />
-      <Son a={T.message1} src="whoosh.wav" v={0.4} />
-      <Son a={T.message2} src="whoosh.wav" v={0.4} />
-      <Son a={T.resultat} src="whoosh.wav" v={0.4} />
-      <Son a={T.resultat + 46} src="pop.wav" v={0.6} />
-      <Son a={T.fin} src="whoosh.wav" v={0.45} />
-      <Son a={T.fin + 6} src="success.wav" v={0.35} />
+      {T.chiffres.map((t, i) => (
+        <Son key={t} a={t} src={i % 2 === 0 ? 'tick.wav' : 'tock.wav'} v={1} />
+      ))}
+      <Son a={T.piege} src="piege.wav" v={0.9} />
+      <Son a={T.bonne} src="success.wav" v={1} />
+      <Son a={T.message1} src="whoosh.wav" v={0.6} />
+      <Son a={T.resultat} src="whoosh.wav" v={0.6} />
+      <Son a={T.texte2 - 5} src="pop.wav" v={0.9} />
+      <Son a={T.fin} src="whoosh.wav" v={0.6} />
+      <Son a={T.gratuit} src="success.wav" v={0.6} />
     </AbsoluteFill>
   );
 };

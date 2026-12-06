@@ -1,6 +1,8 @@
 # Pub vidéo « Quiz CAFOP »
 
-Vidéo motion design de 20 s, faite avec Remotion. Indépendante du site.
+Vidéo motion design (environ 25,5 s), faite avec Remotion. Indépendante du site.
+
+La voix off (`public/voix/voix.mp3`) est la piste principale. Les moments de chaque mot sont dans `src/voix.ts` ; toutes les animations et les sous-titres en dépendent. Son final normalisé à -14 LUFS.
 
 - `npm install`
 - `npm run sons` : génère les sons (synthèse, sans droits) dans `public/sons`

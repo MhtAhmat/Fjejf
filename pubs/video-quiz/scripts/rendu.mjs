@@ -38,10 +38,10 @@ for (const [id, fichier] of compos) {
       browserExecutable: navigateur,
       onProgress: ({progress}) => process.stdout.write(`\r${id} ${Math.round(progress * 100)} %`),
     });
-    // Finition : couleurs en yuv420p (lecture sur tous les téléphones) + volume normalisé (-16 LUFS)
+    // Finition : couleurs en yuv420p (lecture sur tous les téléphones) + volume normalisé (-14 LUFS)
     execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', output, '-vf', 'scale=in_range=full:out_range=tv,format=yuv420p',
       '-c:v', 'libx264', '-preset', 'slow', '-crf', '18', '-profile:v', 'high', '-movflags', '+faststart',
-      '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', final]);
+      '-af', 'loudnorm=I=-14:TP=-1:LRA=11', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', final]);
     fs.unlinkSync(output);
     console.log('\nvidéo', final);
   }
